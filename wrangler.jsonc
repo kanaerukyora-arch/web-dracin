@@ -1,0 +1,10 @@
+{
+  // Ganti "name" jadi persis nama Worker di dashboard Cloudflare (Workers & Pages -> project lu)
+  "name": "lexiaa-dracin",
+  "main": "worker.js",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  }
+}

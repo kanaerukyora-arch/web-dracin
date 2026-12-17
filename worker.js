@@ -1,5 +1,5 @@
-// Lexiaa Dracin - Cloudflare Pages "advanced mode" worker (satu file, tanpa folder functions/).
-// Port dari DracinApi.kt di APK Lexiaa. Saat build, file ini disalin ke dist/_worker.js oleh vite.config.js.
+// Lexiaa Dracin - Cloudflare Worker (satu file) + static assets dari dist/ (lihat wrangler.jsonc).
+// Port dari DracinApi.kt di APK Lexiaa.
 // Rute: /api/catalog, /api/detail, /api/search, /api/stream, /api/img, /api/hls. Selain itu -> file statis.
 
 const BASE = 'https://dracinema.com';
@@ -30,13 +30,28 @@ async function getText(url, { api = false, env, cookie } = {}) {
   if (api) {
     h.Referer = BASE + '/'; h['X-API-Key'] = apiKey(env); h.Accept = 'application/json, text/plain, */*';
   } else {
-    h.Accept = 'text/html,application/xhtml+xml,*/*;q=0.8'; h['Accept-Language'] = 'id-ID,id;q=0.9,en;q=0.5';
+    h.Accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'; h['Accept-Language'] = 'id-ID,id;q=0.9,en;q=0.5';
+    h['Upgrade-Insecure-Requests'] = '1';
   }
   if (cookie) h.Cookie = cookie;
-  const r = await fetch(url, { headers: h, redirect: 'follow' });
-  const body = await r.text();
-  if (!r.ok) throw new DracinError(`Situs membalas HTTP ${r.status}`);
-  return { body, res: r };
+  // Kalau 403 di dracinema.com, coba lagi lewat www.dracinema.com (dan sebaliknya).
+  const tries = [url];
+  try {
+    const u = new URL(url);
+    if (u.hostname === 'dracinema.com') { u.hostname = 'www.dracinema.com'; tries.push(u.href); }
+    else if (u.hostname === 'www.dracinema.com') { u.hostname = 'dracinema.com'; tries.push(u.href); }
+  } catch { /* abaikan */ }
+  let last = null;
+  for (const t of tries) {
+    const r = await fetch(t, { headers: h, redirect: 'follow' });
+    const body = await r.text();
+    if (r.ok) return { body, res: r };
+    last = { r, body };
+    if (r.status !== 403 && r.status !== 429) break;
+  }
+  const mitig = last.r.headers.get('cf-mitigated') || '';
+  const snip = last.body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  throw new DracinError(`Situs membalas HTTP ${last.r.status}${mitig ? ' (' + mitig + ')' : ''}${snip ? ': ' + snip : ''}`);
 }
 
 const ENT = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
@@ -416,7 +431,19 @@ async function api_hls({ request, env }) {
 }
 
 // ---------------------------------------------------------------- router
-const ROUTES = { catalog: api_catalog, detail: api_detail, search: api_search, stream: api_stream, img: api_img, hls: api_hls };
+async function api_debug({ env }) {
+  const out = {};
+  for (const [k, u] of [['apex', 'https://dracinema.com/'], ['www', 'https://www.dracinema.com/'], ['search_api', 'https://dracinema.com/api/search?keyword=cinta']]) {
+    try {
+      const r = await fetch(u, { headers: { 'User-Agent': UA, 'X-API-Key': apiKey(env), Referer: BASE + '/' }, redirect: 'follow' });
+      const b = await r.text();
+      out[k] = { status: r.status, server: r.headers.get('server'), cfMitigated: r.headers.get('cf-mitigated'), finalUrl: r.url, snippet: b.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) };
+    } catch (e) { out[k] = { error: String(e && e.message || e) }; }
+  }
+  return json(out);
+}
+
+const ROUTES = { debug: api_debug, catalog: api_catalog, detail: api_detail, search: api_search, stream: api_stream, img: api_img, hls: api_hls };
 
 export default {
   async fetch(request, env, ctx) {
