@@ -1,0 +1,2 @@
+# Opsional: ganti API key Dracinema kalau suatu saat berubah (default sudah dari APK)
+DRACIN_API_KEY=
