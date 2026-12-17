@@ -47,3 +47,8 @@ npm run build && npm run preview     # API + web di http://127.0.0.1:8787
 - Belum ada sinkronisasi nonton bareng (play/pause serempak). Sekarang tiap orang memutar sendiri. Itu butuh Durable Objects/WebSocket — bisa jadi langkah berikutnya.
 - Episode VIP/login di dracinema.com akan menampilkan pesan error, sama seperti di APK.
 - Kalau video hitam di dalam Discord tapi jalan di browser, cek CSP Activity (blob: untuk media). Kasih tahu pesan error di console.
+
+## Kalau muncul "Cannot destructure property 'items'" / "API nggak membalas JSON"
+Artinya `/api/*` malah mengembalikan halaman web, bukan JSON: Worker (`worker.js`) nggak jalan. Tes: buka `/api/catalog` di browser.
+- Project **Workers**: pastikan `wrangler.jsonc` ada di root dan deploy command `npx wrangler deploy`.
+- Project **Pages**: build otomatis menyalin `worker.js` ke `dist/_worker.js`; build command `npm run build`, output `dist`.

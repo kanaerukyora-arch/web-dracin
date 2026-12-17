@@ -1,12 +1,14 @@
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
-// Struktur repo sengaja datar (semua file di root). API ada di worker.js (lihat wrangler.jsonc),
-// hasil build web masuk ke dist/ dan disajikan sebagai static assets. _headers disalin ke dist/.
+// Struktur repo sengaja datar (semua file di root). API ada di worker.js.
+// - Cloudflare Workers: pakai wrangler.jsonc (main = worker.js, assets = dist/).
+// - Cloudflare Pages (build-nya otomatis set CF_PAGES=1): worker.js disalin ke dist/_worker.js (advanced mode).
 const copyHeaders = () => ({
   name: 'copy-headers',
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: '_headers', source: readFileSync('_headers') });
+    if (process.env.CF_PAGES) this.emitFile({ type: 'asset', fileName: '_worker.js', source: readFileSync('worker.js') });
   },
 });
 

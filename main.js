@@ -15,6 +15,7 @@ async function api(path) {
   let data = null;
   try { data = await r.json(); } catch { /* bukan JSON */ }
   if (!r.ok) throw new Error((data && data.error) || `Server membalas ${r.status}`);
+  if (data === null) throw new Error('API nggak membalas JSON (worker/API belum aktif di deploy ini). Cek ' + path.split('?')[0] + ' langsung di browser.');
   return data;
 }
 
