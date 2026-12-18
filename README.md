@@ -12,7 +12,7 @@ Discord Activity (iframe) ──> Cloudflare Worker + static assets
 Semua file sengaja ditaruh **datar di root** (tanpa subfolder), jadi bisa langsung di-upload lewat web GitHub (Add file → Upload files) atau di-push biasa. `node_modules` dan `dist` sudah di-ignore.
 
 File di root: `index.html`, `main.js`, `style.css`, `worker.js`, `_headers`, `vite.config.js`, `package.json`, `gitignore.txt` (opsional, ganti nama jadi `.gitignore` kalau mau), `dev.vars.example.txt` (opsional, cuma contoh), `README.md`.
-Tambahan: `wrangler.jsonc` (config Worker: `worker.js` = API, `dist/` = web). Nggak perlu folder `functions/`.
+Tambahan: `server.js` (server Node alternatif non-Cloudflare), `wrangler.jsonc` (config Worker: `worker.js` = API, `dist/` = web). Nggak perlu folder `functions/`.
 
 ## 2. Deploy di Cloudflare (gratis)
 1. dash.cloudflare.com → **Workers & Pages** → **Create** → **Import a repository** (Connect to Git) → pilih repo.
@@ -52,3 +52,14 @@ npm run build && npm run preview     # API + web di http://127.0.0.1:8787
 Artinya `/api/*` malah mengembalikan halaman web, bukan JSON: Worker (`worker.js`) nggak jalan. Tes: buka `/api/catalog` di browser.
 - Project **Workers**: pastikan `wrangler.jsonc` ada di root dan deploy command `npx wrangler deploy`.
 - Project **Pages**: build otomatis menyalin `worker.js` ke `dist/_worker.js`; build command `npm run build`, output `dist`.
+
+## Kalau dracinema.com memblokir Cloudflare ("Attention Required | Cloudflare", HTTP 403)
+Situs memblokir request dari server Cloudflare Workers/Pages. Solusinya: jalankan API di hosting non-Cloudflare memakai `server.js` (Node biasa, tanpa dependency tambahan, isi API sama persis dengan `worker.js`).
+
+Contoh di hosting Node (Render, Koyeb, Railway, VPS, dll):
+- Build command: `npm install && npm run build`
+- Start command: `npm start`  (port otomatis dari env `PORT`)
+- Env saat build: `VITE_DISCORD_CLIENT_ID` = Application ID bot. Opsional: `DRACIN_API_KEY`.
+- Setelah live, cek `https://DOMAIN-KAMU/api/catalog`, lalu isi URL Mapping Discord `/` → `DOMAIN-KAMU` (tanpa https://).
+
+Belum tentu semua hosting lolos: kalau IP-nya juga diblokir, hasilnya tetap 403. Cek dulu dengan `/api/catalog`.
